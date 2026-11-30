@@ -1,0 +1,16 @@
+/* Base stylesheet for the Gym Management frontend. */
+:root {
+  --primary: #22c55e;
+  --primary-hover: #16a34a;
+  --danger: #ef4444;
+  --info: #38bdf8;
+  --surface: #131e33;
+  --bg: #0b1120;
+  --text: #e7eef9;
+  --muted: #93a4bd;
+  --border: #26344d;
+  --radius: 12px;
+}
+
+* { box-sizing: border-box; }
+html, body { min-height: 100%; margin: 0; }

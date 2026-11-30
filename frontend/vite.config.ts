@@ -17,5 +17,13 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        // Nomes previsíveis para produção, facilitando o serviço de assets estáticos
+        entryFileNames: 'js/app.js',
+        chunkFileNames: 'js/app.js',
+        assetFileNames: 'assets/[name]-[hash][extname]',
+      },
+    },
   },
 });

@@ -1,8 +1,8 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 
 // URL base da API: lê VITE_API_URL do ambiente; usa URL relativa em dev local
-const VITE_API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
-const API_BASE = VITE_API_URL || undefined;
+const VITE_API_URL = (import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+const API_BASE = (VITE_API_URL || (window.location.hostname.endsWith('onrender.com') ? window.location.origin : 'https://gym-management-api-3mo0.onrender.com')).replace(/\/$/, '');
 
 const api = axios.create({
   baseURL: API_BASE,
