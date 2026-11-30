@@ -17,26 +17,34 @@ A Gym Management API resolve isso centralizando o cadastro de alunos, treinos e 
 🛠️ Tecnologias utilizadas
 
 - Java 21
-- Spring Boot
-- Spring Web (REST API)
+- Spring Boot 4 e Spring Web MVC (API REST)
 - Spring Data JPA
-- Spring Security
-- JWT (JJWT)
-- PostgreSQL
+- Spring Security e autenticação JWT (JJWT)
+- PostgreSQL no Neon, com migrações de schema pelo Flyway
 - Bean Validation (validação de dados de entrada)
 - Maven
-- Docker (Render)
-- Frontend estático (Cloudflare Pages)
+- Docker multi-stage e deploy da API no Render
+- Frontend React/Vite publicado no Cloudflare Pages
 
 🏗️ Arquitetura
 
-Controller → Service → Repository → Banco de Dados
+```text
+Cliente / Cloudflare Pages
+        ↓ HTTPS + JWT
+API Spring Boot no Render
+  Controller → Service → Repository
+        ↓ JPA
+Neon PostgreSQL (schema gerenciado pelo Flyway)
+```
 
-Controller: recebe requisições HTTP e devolve respostas
-Service: contém as regras de negócio, incluindo validação de duplicidade
-Repository: comunicação com o banco de dados, incluindo consultas derivadas (existsBy)
-DTOs: protegem a API, controlando exatamente o que entra e sai — inclusive em relacionamentos, através de DTOs aninhados
-Exceptions: exceções customizadas capturadas globalmente, garantindo respostas de erro consistentes
+- **Controllers:** recebem requisições HTTP e devolvem respostas.
+- **Services:** aplicam as regras de negócio, incluindo a prevenção de matrículas duplicadas.
+- **Repositories:** acessam o banco via Spring Data JPA.
+- **DTOs:** definem os dados aceitos e retornados pela API.
+- **Security:** Spring Security valida JWTs; usuários comuns têm acesso somente de leitura aos recursos protegidos, enquanto operações administrativas exigem o papel `ADMIN`.
+- **Flyway:** aplica as migrações versionadas em `src/main/resources/db/migration` no PostgreSQL.
+
+Cada conta `USER` pode ser associada a um cadastro `Member` pelo mesmo e-mail. Listagens de membros e matrículas mostram somente os registros desse aluno; consultar o cadastro de outro aluno retorna `403`. Treinos formam um catálogo compartilhado. A migração Flyway V3 associa por e-mail os cadastros existentes compatíveis.
 
 📦 Modelo de dados
 
@@ -103,8 +111,9 @@ Cancelar matrícula	DELETE	/enrollments/{id}
 Permissões
 
 - `/health` e `/api/health` são públicos e retornam `200 OK`
-- `POST /auth/register` cria usuários com papel `USER`
-- `GET` em members, workouts e enrollments exige token JWT de `ADMIN` ou `USER`
+- `POST /auth/register` cria usuários com papel `USER` e retorna `200 OK` com um JWT
+- `GET /members` e `GET /enrollments` retornam somente os dados associados ao aluno do token `USER`; `ADMIN` consulta todos
+- `GET /workouts` exige JWT e oferece o catálogo compartilhado a `ADMIN` e `USER`
 - `POST`, `PUT` e `DELETE` exigem token JWT de `ADMIN`
 
 Exemplo — Matricular aluno em treino
@@ -163,21 +172,33 @@ memberId, workoutId → @NotNull
 
 Requisições que violam essas regras retornam 400 Bad Request automaticamente.
 
-🖥️ Frontend estático
+🖥️ Frontend (React + Vite)
 
-O frontend em HTML, CSS e JavaScript puro fica em `src/main/resources/static` (`index.html`, `css/styles.css`, `js/app.js`) e é servido automaticamente pelo Spring Boot em `http://localhost:8080`.
+O frontend fica em `frontend/` (React 18 + TypeScript + Vite + React Router + Axios) e é publicado no Cloudflare Pages. A API base é configurada pela variável `VITE_API_URL`:
 
-- **Local:** a URL da API usa `window.location.origin` quando o host é `localhost` ou `127.0.0.1`.
-- **Produção (Cloudflare Pages):** edite a constante `RENDER_API_URL` em `js/app.js` com a URL do serviço no Render (sem barra no final, ex.: `https://gym-management-api.onrender.com`).
-- No Cloudflare Pages, publique a pasta `src/main/resources/static` como saída (não há etapa de build).
-- Adicione o domínio do Pages em `CORS_ALLOWED_ORIGINS` no Render (ex.: `https://gym.pages.dev`).
+- **Local:** sem `VITE_API_URL`, as chamadas usam URL relativa e o proxy do Vite (`/api` → `http://localhost:8080`) encaminha para o backend.
+- **Produção:** defina `VITE_API_URL` nas variáveis de ambiente do Cloudflare Pages com a URL do seu serviço Render sem barra no final (ex.: `https://<seu-servico>.onrender.com`).
+
+Deploy no Cloudflare Pages:
+
+- **Root directory:** `frontend`
+- **Build command:** `npm run build`
+- **Build output directory:** `dist`
+- **Variáveis de ambiente:** `VITE_API_URL=https://<seu-servico>.onrender.com`
+
+O arquivo `frontend/public/_redirects` (`/* /index.html 200`) garante o fallback de SPA nas rotas do React Router.
+
+Também existe um frontend estático legado em `src/main/resources/static`, servido pelo Spring Boot — mantenha-o apenas se ainda for usado.
+
+- Adicione o domínio do Pages em `CORS_ALLOWED_ORIGINS` no Render (ex.: `https://gym.pages.dev`, `https://*.pages.dev`).
 - Contas criadas pelo formulário recebem o papel `USER` (somente leitura). Para acesso administrativo, configure `ADMIN_EMAIL` e `ADMIN_PASSWORD` no Render; o usuário `ADMIN` é criado no primeiro startup.
 
 🐳 Docker e deploy (Render)
 
 O `Dockerfile` na raiz do projeto é um build multi-stage:
-- Stage 1: `maven:3.9.9-eclipse-temurin-21-alpine` compila o projeto com `./mvnw clean package -DskipTests -B`
-- Stage 2: `eclipse-temurin:21-jre-alpine` executa o JAR com usuário não-root (`appuser`) e heap limitado a 384 MB
+- Stage 1: `maven:3.9.9-eclipse-temurin-21-alpine` compila com `mvn clean package -DskipTests -B`
+- Stage 2: `eclipse-temurin:21-jre-alpine` executa o JAR como `appuser` (sem privilégios), com heap de 384 MB e `UseSerialGC`, adequado ao limite de 512 MB
+- `HEALTHCHECK` consulta `GET /health`; `.dockerignore` mantém credenciais locais e arquivos desnecessários fora do contexto de build
 
 Construir e executar localmente:
 
@@ -191,22 +212,23 @@ No Render (serviço Docker):
 - Build command: `docker build -t gym-management-api .`
 - Porta: `8080`
 - Health check: `GET /health`
-- Variáveis de ambiente: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CORS_ALLOWED_ORIGINS`, `PORT`
+- Configure as variáveis de ambiente da tabela abaixo no painel do Render; não coloque credenciais no Dockerfile ou no repositório.
 
-O frontend estático em `src/main/resources/static` é servido pelo Spring Boot e publicado separadamente no Cloudflare Pages.
+O frontend React é publicado separadamente no Cloudflare Pages (ver seção "Frontend"). Opcionalmente, o frontend estático legado em `src/main/resources/static` continua sendo servido pelo Spring Boot.
 
 ⚙️ Como rodar o projeto localmente
 
 Pré-requisitos
 - Java 21 instalado
-- PostgreSQL rodando localmente
-- Maven (ou usar o mvnw incluso no projeto)
+- PostgreSQL local ou um banco PostgreSQL acessível
+- Docker apenas se for executar a imagem
 
 Passos
 Clone o repositório
 
 ```bash
 git clone <url-do-repositorio>
+cd gym-management-api
 ```
 
 Copie o arquivo de exemplo e preencha as credenciais locais (o `.env` é ignorado pelo git e carregado automaticamente):
@@ -215,24 +237,20 @@ Copie o arquivo de exemplo e preencha as credenciais locais (o `.env` é ignorad
 cp .env.example .env
 ```
 
-```bash
-DB_URL=jdbc:postgresql://localhost:5432/gym_management
-DB_USER=postgres
-DB_PASSWORD=SUA_SENHA_LOCAL
-JWT_SECRET=SEGREDO_BASE64_COM_PELO_MENOS_32_BYTES
-ADMIN_EMAIL=admin@gym.com
-ADMIN_PASSWORD=SENHA_DO_ADMIN
-CORS_ALLOWED_ORIGINS=http://localhost:5173
-```
+No PowerShell do Windows, use `Copy-Item .env.example .env`. Edite `.env` com os valores do seu banco local. Para Neon, copie a URL de conexão JDBC fornecida pelo painel e mantenha SSL habilitado; não publique a URL completa nem as credenciais.
 
-Para produção no Render com PostgreSQL do Aiven, configure no painel do Render:
-
-- `DB_URL`: URL JDBC do Aiven, normalmente no formato `jdbc:postgresql://HOST:PORT/DB?sslmode=require`
-- `DB_USER` e `DB_PASSWORD`: credenciais do banco
-- `JWT_SECRET`: chave Base64 com pelo menos 32 bytes
-- `ADMIN_EMAIL` e `ADMIN_PASSWORD`: usuário admin inicial
-- `CORS_ALLOWED_ORIGINS`: origens do frontend separadas por vírgula (ex.: `https://seu-frontend.onrender.com`)
-- `PORT`: o Render define automaticamente; a aplicação usa `${PORT:8080}`
+| Variável | Obrigatória | Descrição |
+|---|---|---|
+| `DB_URL` | Sim | URL JDBC PostgreSQL, por exemplo `jdbc:postgresql://<host>:5432/<database>?sslmode=require`. Obtenha o endereço do painel do seu provedor. |
+| `DB_USER` | Sim | Usuário do banco. |
+| `DB_PASSWORD` | Sim | Senha do banco; mantenha somente no `.env` local ou no gerenciador de variáveis do Render. |
+| `JWT_SECRET` | Sim | Segredo em Base64 com no mínimo 32 bytes decodificados. Gere com `openssl rand -base64 32`. |
+| `JWT_EXPIRATION_MS` | Não | Validade do JWT em milissegundos; padrão `86400000` (24 horas). |
+| `ADMIN_EMAIL` | Não | E-mail do administrador inicial; padrão `admin@sistema.com`. |
+| `ADMIN_PASSWORD` | Não | Quando definido, cria o usuário `ADMIN` no primeiro startup. Sem ele, o seed de administrador é ignorado. |
+| `CORS_ALLOWED_ORIGINS` | Não | Origens permitidas separadas por vírgula; padrão permite localhost e subdomínios `pages.dev`. |
+| `PORT` | Não | Porta HTTP; padrão `8080` (o Render fornece o valor em produção). |
+| `VITE_API_URL` | Frontend | URL base da API no build do Cloudflare Pages, sem barra final; localmente pode ficar indefinida para usar o proxy do Vite. |
 
 O `JWT_SECRET` deve ser uma chave Base64 com pelo menos 32 caracteres e decodificar para pelo menos 32 bytes. O usuário definido por `ADMIN_EMAIL`/`ADMIN_PASSWORD` é criado automaticamente na primeira execução com papel `ADMIN`.
 
@@ -241,6 +259,8 @@ Execute a aplicação:
 ```bash
 ./mvnw spring-boot:run
 ```
+
+No Windows PowerShell, use `.\mvnw.cmd spring-boot:run`.
 
 A API estará disponível em http://localhost:8080
 
@@ -251,15 +271,19 @@ Recomenda-se o uso do Postman ou Insomnia para testar os endpoints.
 🧪 Testes automatizados
 
 ```bash
-./mvnw test
+./mvnw clean verify
 ```
 
-A suíte atual cobre:
-- Contexto da aplicação (`GymManagementApiApplicationTests`)
-- Validação do `JwtService` (`Security/JwtServiceTest`)
-- Integração do frontend estático com a segurança da API (`StaticFrontendIntegrationTest`)
+No Windows PowerShell, execute `.\mvnw.cmd clean verify`. A suíte usa H2 em memória e cobre:
 
-Todos os testes utilizam banco H2 em memória, garantindo que nada tente acessar o banco de produção.🗺️ Próximos passos (roadmap)
+- cadastro e login com JWT válido, tokens inválidos/adulterados/expirados e respostas de autenticação;
+- bloqueio das operações administrativas para usuários `USER`;
+- regras do domínio, como matrícula duplicada e referências inexistentes;
+- contexto da aplicação e recursos estáticos.
+
+Os testes não acessam o banco de produção.
+
+🗺️ Próximos passos (roadmap)
 
  - Horários e disponibilidade de treinos
  - Histórico de frequência (check-in) do aluno

@@ -5,7 +5,6 @@ import com.portfolio.Gym.Management.API.DTO.LoginRequestDTO;
 import com.portfolio.Gym.Management.API.DTO.RegisterRequestDTO;
 import com.portfolio.Gym.Management.API.Services.AuthService;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -24,7 +23,7 @@ public class AuthController {
     @PostMapping("/register")
     public ResponseEntity<AuthResponseDTO> register(@RequestBody @Valid RegisterRequestDTO inputData) {
         AuthResponseDTO response = authService.register(inputData);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/login")

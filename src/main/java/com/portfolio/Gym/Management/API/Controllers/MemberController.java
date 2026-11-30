@@ -6,6 +6,8 @@ import com.portfolio.Gym.Management.API.DTO.MemberUpdateDTO;
 import com.portfolio.Gym.Management.API.Services.MemberService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -27,14 +29,17 @@ public class MemberController {
     }
 
     @GetMapping
-    public ResponseEntity<List<MemberResponseDTO>> listAll(){
-        List<MemberResponseDTO> memberReponseList = memberService.listAll();
+    public ResponseEntity<List<MemberResponseDTO>> listAll(@AuthenticationPrincipal UserDetails requester){
+        List<MemberResponseDTO> memberReponseList = memberService.listAll(requester);
         return ResponseEntity.ok(memberReponseList);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<MemberResponseDTO> findById( @PathVariable Long id){
-        MemberResponseDTO memberResponseDTO = memberService.findById(id);
+    public ResponseEntity<MemberResponseDTO> findById(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails requester
+    ){
+        MemberResponseDTO memberResponseDTO = memberService.findById(id, requester);
         return ResponseEntity.ok(memberResponseDTO);
     }
     @PutMapping("/{id}")

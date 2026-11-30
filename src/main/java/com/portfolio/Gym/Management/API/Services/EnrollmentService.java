@@ -10,6 +10,7 @@ import com.portfolio.Gym.Management.API.Repositories.EnrollmentRepository;
 import com.portfolio.Gym.Management.API.Repositories.MemberRepository;
 import com.portfolio.Gym.Management.API.Repositories.WorkoutRepository;
 import com.portfolio.Gym.Management.API.Exceptions.BusinessRuleException;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
 
@@ -50,8 +51,11 @@ public class EnrollmentService {
     //            LIST ALL
 //    Buscar todos os registros → Receber List<Entity> → Converter cada Entity para ResponseDTO →
 //    Retornar lista.
-    public List<EnrollmentResponseDTO> listAll() {
-        List<Enrollment> enrollments = enrollmentRepository.findAll();
+    public List<EnrollmentResponseDTO> listAll(UserDetails requester) {
+        List<Enrollment> enrollments = requester.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"))
+                ? enrollmentRepository.findAll()
+                : enrollmentRepository.findAllByMember_User_EmailIgnoreCase(requester.getUsername());
         return enrollments.stream()
                 .map(EnrollmentResponseDTO::new)
                 .toList();

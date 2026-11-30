@@ -39,3 +39,8 @@ application.properties
 .env
 .env.*
 !.env.example
+
+### Frontend ###
+frontend/dist/
+frontend/node_modules/
+

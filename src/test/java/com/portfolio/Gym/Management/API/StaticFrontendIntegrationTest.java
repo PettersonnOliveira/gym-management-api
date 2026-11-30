@@ -51,7 +51,7 @@ class StaticFrontendIntegrationTest {
         mockMvc.perform(post("/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"frontend@teste.com\",\"password\":\"senha123\"}"))
-                .andExpect(status().isCreated())
+                .andExpect(status().isOk())
                 .andExpect(content().string(containsString("\"role\":\"USER\"")));
     }
 
@@ -60,7 +60,7 @@ class StaticFrontendIntegrationTest {
         MvcResult result = mockMvc.perform(post("/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"readonly@teste.com\",\"password\":\"senha123\"}"))
-                .andExpect(status().isCreated())
+                .andExpect(status().isOk())
                 .andReturn();
 
         Matcher matcher = TOKEN_PATTERN.matcher(result.getResponse().getContentAsString());
