@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import api from '../api';
+import api, { getApiErrorMessage } from '../api';
 import { useNavigate } from 'react-router-dom';
 
 type LoginProps = {
@@ -15,32 +15,37 @@ function Login({ setUser }: LoginProps) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const response = await api.post('/auth/login', { email, password });
+      const response = await api.post<{ token: string; email: string; role: string }>('/auth/login', { email, password });
       const token = response.data.token;
       localStorage.setItem('token', token);
+      localStorage.setItem('userEmail', response.data.email);
+      localStorage.setItem('userRole', response.data.role);
       setUser(token);
       navigate('/dashboard');
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Login failed');
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, 'Não foi possível entrar. Verifique suas credenciais.'));
     }
   };
 
   return (
-    <div style={{ maxWidth: '400px', margin: 'auto' }}>
-      <h2>Login</h2>
-      {error && <p style={{ color: 'red' }}>{error}</p>}
+    <main className="auth-page">
+      <section className="auth-card">
+      <div className="auth-icon" aria-hidden="true">🏋️</div>
+      <h2>Entrar</h2>
+      {error && <p className="alert alert-error" role="alert">{error}</p>}
       <form onSubmit={handleSubmit}>
         <div>
-          <label>Email:</label>
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <label htmlFor="login-email">E-mail</label>
+          <input id="login-email" autoComplete="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </div>
         <div>
-          <label>Password:</label>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <label htmlFor="login-password">Senha</label>
+          <input id="login-password" autoComplete="current-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </div>
-        <button type="submit">Login</button>
+        <button className="button button-primary" type="submit">Entrar</button>
       </form>
-    </div>
+      </section>
+    </main>
   );
 }
 

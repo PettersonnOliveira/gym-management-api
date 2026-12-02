@@ -1,8 +1,8 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 
 // URL base da API: lê VITE_API_URL do ambiente; usa URL relativa em dev local
-const VITE_API_URL = (import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
-const API_BASE = (VITE_API_URL || (window.location.hostname.endsWith('onrender.com') ? window.location.origin : 'https://gym-management-api-3mo0.onrender.com')).replace(/\/$/, '');
+const VITE_API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+const API_BASE = VITE_API_URL || (import.meta.env.DEV ? '/api' : undefined);
 
 const api = axios.create({
   baseURL: API_BASE,
@@ -12,6 +12,18 @@ const api = axios.create({
   },
 });
 
+export function getApiErrorMessage(error: unknown, fallback: string) {
+  if (axios.isAxiosError(error)) {
+    const data: unknown = error.response?.data;
+    if (typeof data === 'string' && data.trim()) return data;
+    if (typeof data === 'object' && data !== null) {
+      const body = data as { message?: unknown; error?: unknown };
+      if (typeof body.message === 'string' && body.message.trim()) return body.message;
+      if (typeof body.error === 'string' && body.error.trim()) return body.error;
+    }
+  }
+  return fallback;
+}
 // Anexa o token JWT a cada requisição, quando existir
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   const token = localStorage.getItem('token');

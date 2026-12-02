@@ -41,43 +41,39 @@ function App() {
 
   const handleLogout = () => {
     localStorage.removeItem('token');
+    localStorage.removeItem('userEmail');
+    localStorage.removeItem('userRole');
     setUser(null);
     navigate('/login');
   };
 
   return (
-    <div>
+    <div className="app-shell">
       {serverStarting && (
         <div
-          style={{
-            background: '#fff3cd',
-            color: '#856404',
-            padding: '0.75rem 1rem',
-            textAlign: 'center',
-            fontSize: '0.9rem',
-            borderBottom: '1px solid #ffeeba',
-          }}
+          className="server-banner"
         >
-          ⏳ O servidor está iniciando. O primeiro acesso pode levar até 50 segundos.
+          <span className="server-spinner" aria-hidden="true" />
+          O servidor está iniciando. O primeiro acesso pode levar até 50 segundos.
         </div>
       )}
 
-      <nav style={{ padding: '1rem', borderBottom: '1px solid #ccc' }}>
-        <Link to="/" style={{ marginRight: '1rem' }}>Home</Link>
+      <nav className="app-nav">
+        <Link className="app-brand" to="/">🏋️ Gym Management</Link>
         {user ? (
           <>
-            <Link to="/dashboard" style={{ marginRight: '1rem' }}>Dashboard</Link>
-            <button onClick={handleLogout}>Logout</button>
+            <Link className="app-nav-link" to="/dashboard">Painel</Link>
+            <button className="app-nav-link app-logout" onClick={handleLogout}>Sair</button>
           </>
         ) : (
           <>
-            <Link to="/login" style={{ marginRight: '1rem' }}>Login</Link>
-            <Link to="/register">Register</Link>
+            <Link className="app-nav-link" to="/login">Entrar</Link>
+            <Link className="app-nav-link" to="/register">Criar conta</Link>
           </>
         )}
       </nav>
       <Routes>
-        <Route path="/" element={<h2>Welcome to Gym Management</h2>} />
+        <Route path="/" element={user ? <Dashboard /> : <div className="welcome-panel"><p className="eyebrow">GESTÃO SIMPLES DA SUA ACADEMIA</p><h1>Treinos e matrículas, em um só lugar.</h1><p className="muted">Acesse sua conta para acompanhar os alunos, treinos disponíveis e matrículas.</p><Link className="button button-primary" to="/login">Acessar painel</Link></div>} />
         <Route path="/register" element={<Register setUser={setUser} />} />
         <Route path="/login" element={<Login setUser={setUser} />} />
         <Route

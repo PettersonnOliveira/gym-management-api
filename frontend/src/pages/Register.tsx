@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import api from '../api';
+import api, { getApiErrorMessage } from '../api';
 import { useNavigate } from 'react-router-dom';
 
 type RegisterProps = {
@@ -9,43 +9,43 @@ type RegisterProps = {
 function Register({ setUser }: RegisterProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const response = await api.post('/auth/register', { email, password, name });
+      const response = await api.post<{ token: string; email: string; role: string }>('/auth/register', { email, password });
       const token = response.data.token;
       localStorage.setItem('token', token);
+      localStorage.setItem('userEmail', response.data.email);
+      localStorage.setItem('userRole', response.data.role);
       setUser(token);
       navigate('/dashboard');
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Registration failed');
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, 'Não foi possível criar a conta.'));
     }
   };
 
   return (
-    <div style={{ maxWidth: '400px', margin: 'auto' }}>
-      <h2>Register</h2>
-      {error && <p style={{ color: 'red' }}>{error}</p>}
+    <main className="auth-page">
+      <section className="auth-card">
+      <div className="auth-icon" aria-hidden="true">🏋️</div>
+      <h2>Criar conta</h2>
+      {error && <p className="alert alert-error" role="alert">{error}</p>}
       <form onSubmit={handleSubmit}>
         <div>
-          <label>Name:</label>
-          <input type="text" value={name} onChange={(e) => setName(e.target.value)} required />
+          <label htmlFor="register-email">E-mail</label>
+          <input id="register-email" autoComplete="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </div>
         <div>
-          <label>Email:</label>
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <label htmlFor="register-password">Senha (mínimo de 6 caracteres)</label>
+          <input id="register-password" autoComplete="new-password" type="password" minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} required />
         </div>
-        <div>
-          <label>Password:</label>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        </div>
-        <button type="submit">Register</button>
+        <button className="button button-primary" type="submit">Criar conta</button>
       </form>
-    </div>
+      </section>
+    </main>
   );
 }
 

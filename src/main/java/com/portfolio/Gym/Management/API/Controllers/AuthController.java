@@ -3,8 +3,10 @@ package com.portfolio.Gym.Management.API.Controllers;
 import com.portfolio.Gym.Management.API.DTO.AuthResponseDTO;
 import com.portfolio.Gym.Management.API.DTO.LoginRequestDTO;
 import com.portfolio.Gym.Management.API.DTO.RegisterRequestDTO;
+import com.portfolio.Gym.Management.API.Exceptions.BusinessRuleException;
 import com.portfolio.Gym.Management.API.Services.AuthService;
 import jakarta.validation.Valid;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -22,8 +24,15 @@ public class AuthController {
 
     @PostMapping("/register")
     public ResponseEntity<AuthResponseDTO> register(@RequestBody @Valid RegisterRequestDTO inputData) {
-        AuthResponseDTO response = authService.register(inputData);
-        return ResponseEntity.ok(response);
+        try {
+            AuthResponseDTO response = authService.register(inputData);
+            return ResponseEntity.ok(response);
+        } catch (DataIntegrityViolationException exception) {
+            if (authService.emailExists(inputData.email())) {
+                throw new BusinessRuleException("Email já cadastrado");
+            }
+            throw exception;
+        }
     }
 
     @PostMapping("/login")

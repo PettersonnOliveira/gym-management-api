@@ -68,6 +68,10 @@ public class AuthService {
         return toResponse(user);
     }
 
+    public boolean emailExists(String email) {
+        return userRepository.existsByEmail(normalizeEmail(email));
+    }
+
     private AuthResponseDTO toResponse(User user) {
         return new AuthResponseDTO(
                 jwtService.generateToken(user),
